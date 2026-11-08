@@ -405,6 +405,10 @@ sources = files(
     'sound/MSXTurboRPCM.cc',
     'sound/MSXYamahaSFG.cc',
     'sound/Mixer.cc',
+    'sound/MidiConvert.cc',
+    'sound/MidiOutSynth.cc',
+    'sound/MidiRecorder.cc',
+    'sound/MSXMidiTap.cc',
     'sound/NullSoundDriver.cc',
     'sound/ResampleBlip.cc',
     'sound/ResampleHQ.cc',
@@ -560,6 +564,7 @@ test_sources = files(
     'unittest/Math_test.cc',
     'unittest/MemoryBufferFile.cc',
     'unittest/MappedFile_test.cc',
+    'unittest/MidiConvert_test.cc',
     'unittest/MemoryBufferFile_test.cc',
     'unittest/ObjectPool_test.cc',
     'unittest/PlotterFont_test.cc',
@@ -594,6 +599,7 @@ test_sources = files(
 
 incdirs = include_directories(
     '.',
+    '3rdparty/TinySoundFont',
     'cassette',
     'commands',
     'config',
