@@ -21,6 +21,7 @@ Hay dos ramas:
   4. Cartucho Sony HBI-V1 (`SonyHBIV1`) y su extensión.
   5. Variantes `Philips_NMS_8280G` (alemana) y `Philips_NMS_8280F` (francesa) con
      las ROMs reales.
+  6. Audio de la fuente externa (`ExternalAudio`, ver más abajo).
 
 ### Probado
 
@@ -31,10 +32,16 @@ Hay dos ramas:
 - HBI-V1: `CALL DCLS` y `CALL AD` en `SCREEN 8` (MSX2) y `SCREEN 12` (MSX2+);
   el programa de digitalización del disco de Sony hace START en `SCREEN 8`.
 - Las variantes G y F arrancan, escriben bien la CMOS por defecto y superponen.
+- Audio externo: con un tono de prueba sale a 440,0 Hz con −58 dB de residuo, sin
+  huecos ni clics; con el micrófono real llega señal al anillo y a la salida;
+  si el puente se detiene hay silencio (no se repite audio viejo) y al
+  reiniciarlo se recupera solo.
 
 ### Sin probar
 
-- Capturadora real y streams de red.
+- Capturadora real y streams de red (también su audio).
+- Panel: la casilla «Capture audio» compila y genera los argumentos correctos,
+  pero no se ha pulsado en la interfaz gráfica.
 - HBI-V1 en `SCREEN 10` y `SCREEN 11`; fidelidad de los colores YJK; el cartucho
   real (los registros siguen lo que hacen otros emuladores).
 - Teclado alemán y francés de las variantes G y F.
@@ -101,6 +108,30 @@ HBI-V1: `openmsx -machine <MSX2 o MSX2+> -ext Sony_HBI-V1`. La ROM (32 KB) debe
 estar en `systemroms`; la extensión acepta las dos versiones conocidas
 (`94c4089f…` y `dbafa0f6…`) y busca `hbi-v1.rom`.
 
+### Audio externo
+
+El puente (`--audio-output`) lanza un segundo ffmpeg solo de audio (PulseAudio en
+Linux, DirectShow en Windows, AVFoundation en Mac, o el mismo `-i` de un stream)
+y escribe PCM s16 estéreo de 48 kHz en un anillo de 2 s (`live.pcm`: cabecera de
+32 bytes con la posición de escritura, ver el docstring del script). Se evita
+`mmap` a propósito: truncar un archivo mapeado puede dar un fallo de bus.
+Opciones: `--audio-device`, `--audio-gain` (dB; los micrófonos suelen ir bajos),
+`--audio-test-tone`, `--list-audio-devices[-file]`.
+
+El dispositivo `ExternalAudio` (`src/sound/ExternalAudio.cc`) lee el anillo,
+remuestrea con interpolación cúbica al ritmo del anfitrión y ajusta la velocidad
+de lectura (máx. ±1 %) para mantener el retardo de `external_audio_delay` (120 ms
+por defecto), en vez de saltar cuando los relojes derivan. Tras un corte o un
+reinicio del puente espera audio nuevo. No usa el remuestreador de openMSX: el HQ
+metía pequeños saltos de una muestra en una señal continua. Ajustes:
+`external_audio_file`, `external_audio_delay` y `external-audio_volume`. Está en
+las tres máquinas 8280 y en la extensión `External_Audio` para las demás. En el
+panel, «Capture audio» (dispositivo, ganancia, retardo).
+
+Limitaciones conocidas: el retardo no se alinea solo con el vídeo (ajuste manual);
+con la emulación a velocidad distinta de 1× el audio no puede seguirla; el audio no
+forma parte del estado guardado.
+
 ## Qué se ha averiguado del hardware
 
 Fuentes (en `~/Work/manuales-nms8280`, fuera del repositorio): manual de servicio
@@ -166,11 +197,9 @@ imagen con 212 `OTIR` de 256 bytes desde 0x7E00.
 
 ## Pendiente, en el orden propuesto
 
-1. **Audio externo.** Se puede seguir el modelo de `LaserdiscPlayer`, que es un
-   `ResampledSoundDevice`. Hoy `SDLSoundDriver` solo abre audio de salida,
-   `WavAudioInput` solo lee ficheros y el puente descarta el audio con `-an`.
-   Un stream es el caso más sencillo para empezar. Hay que compensar el retardo
-   del vídeo. El deslizador de mezcla de audio (INT/EXT) y F8 encajan aquí.
+1. **Audio externo, lo que falta.** Probar con la webcam desde el panel y con una
+   capturadora o un stream; alinear el retardo con el del vídeo; que el
+   deslizador de mezcla de audio (INT/EXT) y F8 gobiernen el nivel y la fuente.
 2. **Panel frontal.** Selector de fuente, deslizadores de digitalización, mezcla
    de vídeo y audio, e indicadores (AV IN/OUT, AV IN, Superimpose). El Tape Deck
    (`ImGuiMedia.cc`) usa widgets de ImGui e iconos dibujados por código.
