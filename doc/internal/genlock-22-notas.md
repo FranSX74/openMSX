@@ -255,10 +255,9 @@ pantalla (barra cian) y bytes 6C/FC/FC al digitalizar; deslizador 100/50/clic-st
 azul pleno / mitad / vídeo; LEDs superponer+Euro = 3, + AV IN = 5, modo 0 = 0, modo 0
 con el deslizador en EXT = 2.
 
-La ventana se dibuja con ImGui como ventana propia (multi-viewport). **No se ha visto
-todavía**: las capturas de pantalla con `grim` incluyen lo que haya delante, así que
-la comprobación visual (aspecto de los LEDs y de los tres deslizadores verticales)
-queda para quien lo use.
+La ventana se dibuja con ImGui como ventana propia (multi-viewport). El usuario la
+probó el 9 de noviembre de 2026 y funciona correctamente. Las capturas de pantalla
+con `grim` no sirven para revisarla: incluyen lo que haya delante.
 
 ### Digitalización
 
@@ -301,9 +300,8 @@ imagen con 212 `OTIR` de 256 bytes desde 0x7E00.
 1. **Audio externo, lo que falta.** Probar con la webcam desde el panel y con una
    capturadora o un stream; alinear el retardo con el del vídeo; que el
    deslizador de mezcla de audio (INT/EXT) y F8 gobiernen el nivel y la fuente.
-2. **Panel frontal, lo que falta.** Revisar el aspecto de la ventana; si la fuente
-   externa debe poder elegirse con el selector (21) cuando haya dos, e indicadores
-   de alimentación y de disquetes.
+2. **Panel frontal, lo que falta.** Que el selector (21) pueda elegir entre dos
+   fuentes externas, e indicadores de alimentación y de disquetes.
 3. **Decodificar el resto de F7 y F8** y conectar sus bits (LEDs, parámetro de
    intensidad de `SET VIDEO 2,1`). El enrutado de audio (F7 bits 1:0) ya está.
 4. **HBI-V1:** probar `SCREEN 10` y `SCREEN 11`, comparar los colores YJK y
