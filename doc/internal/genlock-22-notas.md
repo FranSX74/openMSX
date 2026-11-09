@@ -235,6 +235,31 @@ la variante de los shaders sin superposición (cada shader renombra su `main` a
 escalado (simple, ScaleNx, hq, RGBtriplet, TV). No está implementada la mezcla con
 el modo 3, que la tabla no cubre.
 
+### Panel frontal del 8280
+
+Ventana «NMS 8280 front panel...» (menú de ajustes de vídeo) con los controles del
+frontal del manual, que viven en `MSXNMS8280Video` salvo el de audio:
+
+| Control (manual) | Ajuste | Efecto |
+|---|---|---|
+| (25) nivel de digitalización | `external_video_level` (0–100, 50 = normal) | brillo del vídeo externo (×0–2) en pantalla y **al digitalizar** (`VDP::setVideoLevel`); se combina con Ym |
+| (27) mezcla de vídeo | `video_mix_level` (0–100, 100 = GRAPHIC) | intensidad de la imagen del ordenador al superponer (`computerLevel`); ≤ 2 es el clic-stop: solo vídeo externo |
+| (26) mezcla de audio | `external_audio_mix` | ver «Audio externo» |
+| (21) selector de fuente | `av_source_euroconnector` | solo enciende los LEDs (hay una única fuente) |
+| (22) AV IN/OUT, (23) AV IN | — | LED encendido si la fuente seleccionada está activa: superponer **o** deslizador de vídeo en EXT (manual cap. 8) |
+| (24) SUPERIMPOSE | — | sincronía externa: F7 bits 7:6 ≠ 11 (R#9 S ≠ 00) |
+
+Los LEDs se pueden leer sin la GUI con `debug read {Video control ports} 3` (bit 0
+superponer, bit 1 AV IN/OUT, bit 2 AV IN). Medido: nivel 25/50/100 → 102/204/255 en
+pantalla (barra cian) y bytes 6C/FC/FC al digitalizar; deslizador 100/50/clic-stop →
+azul pleno / mitad / vídeo; LEDs superponer+Euro = 3, + AV IN = 5, modo 0 = 0, modo 0
+con el deslizador en EXT = 2.
+
+La ventana se dibuja con ImGui como ventana propia (multi-viewport). **No se ha visto
+todavía**: las capturas de pantalla con `grim` incluyen lo que haya delante, así que
+la comprobación visual (aspecto de los LEDs y de los tres deslizadores verticales)
+queda para quien lo use.
+
 ### Digitalización
 
 Va por el VDP, no por los puertos: con **R#0 bit 6 (DG)** activo, el VDP vuelca
@@ -276,9 +301,9 @@ imagen con 212 `OTIR` de 256 bytes desde 0x7E00.
 1. **Audio externo, lo que falta.** Probar con la webcam desde el panel y con una
    capturadora o un stream; alinear el retardo con el del vídeo; que el
    deslizador de mezcla de audio (INT/EXT) y F8 gobiernen el nivel y la fuente.
-2. **Panel frontal.** Selector de fuente, deslizadores de digitalización, mezcla
-   de vídeo y audio, e indicadores (AV IN/OUT, AV IN, Superimpose). El Tape Deck
-   (`ImGuiMedia.cc`) usa widgets de ImGui e iconos dibujados por código.
+2. **Panel frontal, lo que falta.** Revisar el aspecto de la ventana; si la fuente
+   externa debe poder elegirse con el selector (21) cuando haya dos, e indicadores
+   de alimentación y de disquetes.
 3. **Decodificar el resto de F7 y F8** y conectar sus bits (LEDs, parámetro de
    intensidad de `SET VIDEO 2,1`). El enrutado de audio (F7 bits 1:0) ya está.
 4. **HBI-V1:** probar `SCREEN 10` y `SCREEN 11`, comparar los colores YJK y
