@@ -169,7 +169,7 @@ repositorio `Hesoten/blueMSX-plus`, usado solo como referencia de comportamiento
 ### Puertos de la NMS 8280
 
 - **F6** («mode select 1», datos D2–D6): salidas DIZ (nivel de digitalización),
-  YMIX y B/W hacia la unidad analógica. El **bit 5 a 0 activa la mezcla al 50 %**
+  YMIX y B/W hacia la unidad analógica. El **bit 5 a 0 activa la mezcla**
   (dos fuentes: la página de msxblue y `VIDGRA52.COM`). La sub-ROM nunca usa F6.
 - **F7** («mode select 2», datos D3–D7; entrada Vdet): salidas YM, PC/SI y
   SY0/SY1 hacia los indicadores. La sub-ROM la escribe con copia en `FAF7`, deja
@@ -210,10 +210,30 @@ puede leer con el depurador: `debug read {Video control ports} N` (0 = F6, 1 = F
 2 = F8). Ejemplo: `SET VIDEO 2,1,1,1,3,1,1` deja F7 = 0xBC. El significado de F8
 sigue sin conocerse. Ojo al probar: en modo directo BASIC vuelve a la pantalla de
 texto al volver al prompt; para ver una `SCREEN 5/8` hay que mantener el programa
-en marcha (por ejemplo `SCREEN 8:SET VIDEO 0,0,1:A$=INPUT$(1)`). La mezcla (F6) en
-modo 0, donde la tabla del manual dice que el ordenador sale al 50 %, no está
-implementada. Con Ym en las mezclas se multiplica el vídeo por 0,5 y se mantiene
-la fórmula de la mezcla (la tabla del manual es ambigua ahí).
+en marcha (por ejemplo `SCREEN 8:SET VIDEO 0,0,1:A$=INPUT$(1)`). Con Ym en las
+mezclas se multiplica el vídeo por 0,5 y se mantiene la fórmula de la mezcla (la
+tabla del manual es ambigua ahí).
+
+Filas de la tabla del manual (cap. 10) y lo que se hace; «mezcla» es el bit 5 de F6
+a 0 (`OUT &HF6,&B11011111`):
+
+| `SET VIDEO` | mezcla | Resultado emulado |
+|---|---|---|
+| 0 | no | solo el ordenador, 100 % |
+| 0 | sí | solo el ordenador al **50 %** (`computerGain`, también sin fuente de vídeo) |
+| 1 | no | solo el ordenador, 100 % (color 0 opaco) |
+| 1 | sí | mezcla 50/50 de las dos imágenes completas |
+| 2 | no | superponer al 100 % |
+| 2 | sí | imagen del ordenador al 50 % sobre el vídeo al 100 % (la zona transparente muestra el vídeo completo) |
+| 2,1 | no | superponer al 100 % sobre el vídeo al 50 % |
+| 2,1 | sí | como la anterior con la mezcla (vídeo ×0,5 y mezcla) |
+| 3 | cualquiera | solo el vídeo externo (×0,5 con Ym) |
+
+La atenuación sin vídeo externo es el uniforme `computerGain`, que solo se aplica en
+la variante de los shaders sin superposición (cada shader renombra su `main` a
+`shaderMain` y un `main` común lo multiplica). Se probó con los cinco algoritmos de
+escalado (simple, ScaleNx, hq, RGBtriplet, TV). No está implementada la mezcla con
+el modo 3, que la tabla no cubre.
 
 ### Digitalización
 
