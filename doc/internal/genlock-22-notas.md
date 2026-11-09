@@ -185,6 +185,36 @@ repositorio `Hesoten/blueMSX-plus`, usado solo como referencia de comportamiento
 - Los bits concretos de F7 y F8 (enrutado de audio y vídeo, LEDs) **no están
   decodificados del todo**.
 
+### Parámetros de `SET VIDEO`
+
+Orden: `SET VIDEO modo,Ym,CB,sync,audio,entrada,A/V` (el modo ocupa dos pasos en la
+sub-ROM). Medido ejecutando cada parámetro por separado desde `SET VIDEO
+0,0,0,0,0,0,0` y leyendo R#8, R#9 y las copias de los puertos (`FAF7`, `FFF8`):
+
+| Parámetro | Valores | Lo que escribe | Efecto emulado |
+|---|---|---|---|
+| 1 modo | 0 | R#9 S=00; F7[7:6]=11 | solo el ordenador |
+| | 1 | S=01, R#8 TP=1; F7[7:6]=10 | digitalizar: imagen del ordenador opaca |
+| | 2 | S=01, TP=0; F7[7:6]=10 | superponer (color 0 transparente) |
+| | 3 | S=10; F7[7:6]=01 | **solo el vídeo externo** |
+| 2 Ym | 0/1 | F7 bit 5 | **vídeo externo al 50 %** (manual: `SET VIDEO 2,1`) |
+| 3 CB | 0/1 | R#8 bit 4 | **con CB=1 y MS=0, en pantallas bitmap, solo vídeo externo** |
+| 4 sync | 0/1 | F7 bit 3 | solo estado (sincronía interna/externa del analógico) |
+| 5 audio | 0–15 | F7[1:0]=~(v&3); F8[1:0]=v>>2 | enrutado L/R del audio externo (con el ajuste) |
+| 6 entrada | 0/1 | F7 bit 2 | solo estado (SCART / otra entrada) |
+| 7 A/V | 0/1 | F7 bit 4 | solo estado (salida SCART) |
+
+Los parámetros 4, 6 y 7 gobiernan rutas analógicas del 8280 (sincronía, entrada y
+salida) que con una sola fuente digital no tienen imagen que cambiar; su estado se
+puede leer con el depurador: `debug read {Video control ports} N` (0 = F6, 1 = F7,
+2 = F8). Ejemplo: `SET VIDEO 2,1,1,1,3,1,1` deja F7 = 0xBC. El significado de F8
+sigue sin conocerse. Ojo al probar: en modo directo BASIC vuelve a la pantalla de
+texto al volver al prompt; para ver una `SCREEN 5/8` hay que mantener el programa
+en marcha (por ejemplo `SCREEN 8:SET VIDEO 0,0,1:A$=INPUT$(1)`). La mezcla (F6) en
+modo 0, donde la tabla del manual dice que el ordenador sale al 50 %, no está
+implementada. Con Ym en las mezclas se multiplica el vídeo por 0,5 y se mantiene
+la fórmula de la mezcla (la tabla del manual es ambigua ahí).
+
 ### Digitalización
 
 Va por el VDP, no por los puertos: con **R#0 bit 6 (DG)** activo, el VDP vuelca
