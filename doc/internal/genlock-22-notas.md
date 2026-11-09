@@ -138,12 +138,21 @@ salvo a los que devuelven `SoundDevice::isExternalSource()`. Comprobado con dos
 tonos (externo 440 Hz y PSG): 50 → 100 %/100 %, 100 → 100 %/0 %, 0 → 0 %/100 %,
 25 → 50 %/100 %, 75 → 100 %/50 %.
 
-Sin implementar todavía: el enrutado de audio por el puerto F7. Según el código
-de `SET VIDEO` de la sub-ROM (parámetro de audio, 0–15) y la especificación MSX2:
-**F7 bit 0 = 0 mezcla el audio externo en el canal derecho, bit 1 = 0 en el
-izquierdo** (el valor de BASIC es el inverso, `F7[1:0] = ~(v & 3)`), y
-`F8[1:0] = (v >> 2) & 3` (significado desconocido). Tras el arranque F7 vale
-`0xD3`, es decir, audio externo apagado en ambos canales.
+**Enrutado del audio por el puerto F7.** El parámetro de audio de `SET VIDEO` es el
+**quinto** (`SET VIDEO ,,,,3`; el cuarto solo admite 0 o 1), con valores 0–15. La
+sub-ROM escribe `F7[1:0] = ~(v & 3)` y `F8[1:0] = (v >> 2) & 3`. Según la
+especificación MSX2 y lo medido: **F7 bit 0 = 0 mezcla el audio externo en el canal
+derecho y bit 1 = 0 en el izquierdo**. Así, 0 = ninguno (solo el ordenador),
+1 = derecho, 2 = izquierdo, 3 = ambos. Tras el arranque F7 vale `0xD3`: audio
+externo apagado en los dos canales. Lo implementa `MSXNMS8280Video` hacia
+`MSXExternalAudio::setRouting()`, **solo si el ajuste
+`external_audio_follow_set_video` está activado** (por defecto no, para que el
+audio suene sin tener que ejecutar `SET VIDEO ,,,,3`; casilla «Obey SET VIDEO audio
+routing» en el panel). Medido con el tono externo: sin `SET VIDEO` silencio,
+`,,,,3` ambos, `,,,,1` solo derecho, `,,,,2` solo izquierdo, `,,,,0` ninguno, y con el
+ajuste apagado siempre suena. El significado de F8 sigue sin conocerse.
+Ojo: la lectura de F7 devuelve los bits 2:0 siempre a 1 (`| 0x07`), así que BASIC
+no ve esos tres bits del latch.
 
 Limitaciones conocidas: el retardo no se alinea solo con el vídeo (ajuste manual);
 con la emulación a velocidad distinta de 1× el audio no puede seguirla; el audio no
@@ -220,8 +229,8 @@ imagen con 212 `OTIR` de 256 bytes desde 0x7E00.
 2. **Panel frontal.** Selector de fuente, deslizadores de digitalización, mezcla
    de vídeo y audio, e indicadores (AV IN/OUT, AV IN, Superimpose). El Tape Deck
    (`ImGuiMedia.cc`) usa widgets de ImGui e iconos dibujados por código.
-3. **Decodificar F7 y F8** y conectar sus bits (LEDs, parámetro de intensidad de
-   `SET VIDEO 2,1`, enrutado).
+3. **Decodificar el resto de F7 y F8** y conectar sus bits (LEDs, parámetro de
+   intensidad de `SET VIDEO 2,1`). El enrutado de audio (F7 bits 1:0) ya está.
 4. **HBI-V1:** probar `SCREEN 10` y `SCREEN 11`, comparar los colores YJK y
    verificar los registros contra los esquemas de Sony.
 5. **Rebobinado y repeticiones.** La digitalización escribe en la VRAM a partir
