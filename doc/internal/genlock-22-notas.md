@@ -128,6 +128,23 @@ metía pequeños saltos de una muestra en una señal continua. Ajustes:
 las tres máquinas 8280 y en la extensión `External_Audio` para las demás. En el
 panel, «Capture audio» (dispositivo, ganancia, retardo).
 
+**Deslizador de mezcla de audio (INT/EXT).** El control 26 del frontal del 8280 mezcla
+el audio externo (EXT) con el del ordenador (INT) y, sin audio externo, hace de
+volumen del ordenador (manual de usuario, cap. 8). Se emula con el ajuste
+`external_audio_mix` (0 = solo INT, 50 = ambos a tope, 100 = solo EXT; por defecto
+50, sin efecto) y un control en el panel. El lado INT usa un factor nuevo del
+mezclador, `MSXMixer::setInternalGain()`, que se aplica a todos los dispositivos
+salvo a los que devuelven `SoundDevice::isExternalSource()`. Comprobado con dos
+tonos (externo 440 Hz y PSG): 50 → 100 %/100 %, 100 → 100 %/0 %, 0 → 0 %/100 %,
+25 → 50 %/100 %, 75 → 100 %/50 %.
+
+Sin implementar todavía: el enrutado de audio por el puerto F7. Según el código
+de `SET VIDEO` de la sub-ROM (parámetro de audio, 0–15) y la especificación MSX2:
+**F7 bit 0 = 0 mezcla el audio externo en el canal derecho, bit 1 = 0 en el
+izquierdo** (el valor de BASIC es el inverso, `F7[1:0] = ~(v & 3)`), y
+`F8[1:0] = (v >> 2) & 3` (significado desconocido). Tras el arranque F7 vale
+`0xD3`, es decir, audio externo apagado en ambos canales.
+
 Limitaciones conocidas: el retardo no se alinea solo con el vídeo (ajuste manual);
 con la emulación a velocidad distinta de 1× el audio no puede seguirla; el audio no
 forma parte del estado guardado.
