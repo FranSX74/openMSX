@@ -5,6 +5,7 @@
 #include "Clock.hh"
 #include "DeviceConfig.hh"
 #include "MSXException.hh"
+#include "narrow.hh"
 #include "outer.hh"
 #include "serialize.hh"
 #include "stl.hh"
@@ -655,7 +656,7 @@ int32_t FmChannel::output4Op(const OutputPlan& plan, uint32_t amOffset)
 	}
 
 	// compute the 14-bit volume/value of operator 1 and update the feedback
-	int32_t op1value = feedbackIn = ops[0].computeVolume(ops[0].phase() + opmod, amOffset);
+	int32_t op1value = feedbackIn = narrow_cast<int16_t>(ops[0].computeVolume(ops[0].phase() + opmod, amOffset));
 
 	// now that the feedback has been computed, skip the rest if this channel
 	// feeds no output; no need to do all this work for nothing
@@ -664,16 +665,16 @@ int32_t FmChannel::output4Op(const OutputPlan& plan, uint32_t amOffset)
 	// populate the opout table
 	std::array<int16_t, 8> opout;
 	opout[0] = 0;
-	opout[1] = op1value;
+	opout[1] = narrow_cast<int16_t>(op1value);
 
 	// compute the 14-bit volume/value of operator 2
 	opmod = opout[plan.op2in] >> 1;
-	opout[2] = ops[1].computeVolume(ops[1].phase() + opmod, amOffset);
+	opout[2] = narrow_cast<int16_t>(ops[1].computeVolume(ops[1].phase() + opmod, amOffset));
 	opout[5] = opout[1] + opout[2];
 
 	// compute the 14-bit volume/value of operator 3
 	opmod = opout[plan.op3in] >> 1;
-	opout[3] = ops[2].computeVolume(ops[2].phase() + opmod, amOffset);
+	opout[3] = narrow_cast<int16_t>(ops[2].computeVolume(ops[2].phase() + opmod, amOffset));
 	opout[6] = opout[1] + opout[3];
 	opout[7] = opout[2] + opout[3];
 
@@ -750,15 +751,11 @@ static void synthesizeFmChannel(FmChannel& channel, OpnaRegisters& regs,
 	uint32_t lfoMaxCount = 0;
 	uint32_t amShift = 0;
 	uint32_t amOffset = 0;
-	bool panLeft = false;
-	bool panRight = false;
 	if constexpr (LFO) {
 		lfoMaxCount = regs.lfoMaxCount();
 	}
 	if constexpr (WRITE) {
 		plan = channel.makeOutputPlan(regs, chNum);
-		panLeft = (plan.outputMask & 1) != 0;
-		panRight = (plan.outputMask & 2) != 0;
 		amShift = regs.lfoAmShift(OpnaRegisters::channelOffset(chNum));
 		if constexpr (!LFO) {
 			amOffset = regs.lfoAmOffset(amShift);
@@ -784,23 +781,12 @@ static void synthesizeFmChannel(FmChannel& channel, OpnaRegisters& regs,
 		return;
 	}
 
-	if (panLeft && panRight) {
+	// The channels are mono: SoundDevice applies the left/right output
+	// enable bits, see YM2608::updateChannelFactors().
+	if (plan.outputMask != 0) {
 		for (unsigned index = 0; index < num; ++index) {
 			tick();
-			float value = float(channel.output4Op(plan, amOffset));
-			unsigned pos = index * 2;
-			buf[pos + 0] += value;
-			buf[pos + 1] += value;
-		}
-	} else if (panLeft) {
-		for (unsigned index = 0; index < num; ++index) {
-			tick();
-			buf[index * 2] += float(channel.output4Op(plan, amOffset));
-		}
-	} else if (panRight) {
-		for (unsigned index = 0; index < num; ++index) {
-			tick();
-			buf[index * 2 + 1] += float(channel.output4Op(plan, amOffset));
+			buf[index] += float(channel.output4Op(plan, amOffset));
 		}
 	} else {
 		for (unsigned index = 0; index < num; ++index) {
@@ -825,7 +811,7 @@ void FmEngine::generate(std::span<float*, CHANNELS> buffers, unsigned num, uint3
 		generate(buffers, 1, chanMask);
 		std::array<float*, CHANNELS> rest{};
 		for (unsigned chNum = 0; chNum < CHANNELS; ++chNum) {
-			rest[chNum] = buffers[chNum] ? buffers[chNum] + 2 : nullptr;
+			rest[chNum] = buffers[chNum] ? buffers[chNum] + 1 : nullptr;
 		}
 		generate(rest, num - 1, chanMask);
 		return;
@@ -951,7 +937,7 @@ void FmEngine::setClockPrescale(uint32_t value, EmuTime time)
 	if (value == prescale) return;
 	assert(sampleClock.getTicksTill(time) == 0);
 	const uint32_t oldPrescale = prescale;
-	prescale = value;
+	prescale = narrow_cast<uint8_t>(value);
 	sampleClock.reset(time); // restart: otherwise a shorter period could put next sample before 'time'
 	sampleClock.setPeriod(Clock<CLOCK>::duration(24 * prescale));
 	// Timers count FM ticks; each tick is OPERATORS * prescale master clocks.
@@ -1160,7 +1146,7 @@ int32_t OpnaRegisters::clockLfo(uint32_t maxCount)
 	}
 
 	// AM value is 7 bits, staring at bit 8; grab the low 6 directly
-	lfoAm = bitfield(lfoCounter, 8, 6);
+	lfoAm = narrow_cast<uint8_t>(bitfield(lfoCounter, 8, 6));
 
 	// first half of the AM period (bit 6 == 0) is inverted
 	if (bitfield(lfoCounter, 8+6) == 0) {
@@ -1194,17 +1180,17 @@ uint32_t OpnaRegisters::lfoAmOffset(uint32_t amShift) const
 void OpnaRegisters::cacheOperatorData(unsigned chOffs, unsigned opOffs, OpDataCache& cache) const
 {
 	// get frequency from the channel
-	uint32_t blockFreq = cache.blockFreq = chBlockFreq(chOffs);
+	uint32_t blockFreq = cache.blockFreq = narrow_cast<uint16_t>(chBlockFreq(chOffs));
 
 	// if multi-frequency mode is enabled and this is channel 2,
 	// fetch one of the special frequencies
 	if (multiFreq() && chOffs == 2) {
 		if (opOffs == 2) {
-			blockFreq = cache.blockFreq = multiBlockFreq(1);
+			blockFreq = cache.blockFreq = narrow_cast<uint16_t>(multiBlockFreq(1));
 		} else if (opOffs == 10) {
-			blockFreq = cache.blockFreq = multiBlockFreq(2);
+			blockFreq = cache.blockFreq = narrow_cast<uint16_t>(multiBlockFreq(2));
 		} else if (opOffs == 6) {
-			blockFreq = cache.blockFreq = multiBlockFreq(0);
+			blockFreq = cache.blockFreq = narrow_cast<uint16_t>(multiBlockFreq(0));
 		}
 	}
 
@@ -1226,10 +1212,10 @@ void OpnaRegisters::cacheOperatorData(unsigned chOffs, unsigned opOffs, OpDataCa
 	keycode |= bitfield(0xfe80, bitfield(blockFreq, 7, 4));
 
 	// detune adjustment
-	cache.detune = detuneAdjustment(opDetune(opOffs), keycode);
+	cache.detune = narrow_cast<int8_t>(detuneAdjustment(opDetune(opOffs), keycode));
 
 	// multiple value, as an x.1 value (0 means 0.5)
-	cache.multiple = opMultiple(opOffs) * 2;
+	cache.multiple = narrow_cast<uint8_t>(opMultiple(opOffs) * 2);
 	if (cache.multiple == 0) {
 		cache.multiple = 1;
 	}
@@ -1246,19 +1232,19 @@ void OpnaRegisters::cacheOperatorData(unsigned chOffs, unsigned opOffs, OpDataCa
 	}
 
 	// total level, scaled by 8
-	cache.totalLevel = opTotalLevel(opOffs) << 3;
+	cache.totalLevel = narrow_cast<uint16_t>(opTotalLevel(opOffs) << 3);
 
 	// 4-bit sustain level, but 15 means 31 so effectively 5 bits
-	cache.egSustain = opSustainLevel(opOffs);
+	cache.egSustain = narrow_cast<uint16_t>(opSustainLevel(opOffs));
 	cache.egSustain |= (cache.egSustain + 1) & 0x10;
 	cache.egSustain <<= 5;
 
 	// determine KSR adjustment for envelope rates
 	uint32_t ksrVal = keycode >> (opKsr(opOffs) ^ 3);
-	cache.egRate[std::to_underlying(EnvelopeState::ATTACK)] = effectiveRate(opAttackRate(opOffs) * 2, ksrVal);
-	cache.egRate[std::to_underlying(EnvelopeState::DECAY)] = effectiveRate(opDecayRate(opOffs) * 2, ksrVal);
-	cache.egRate[std::to_underlying(EnvelopeState::SUSTAIN)] = effectiveRate(opSustainRate(opOffs) * 2, ksrVal);
-	cache.egRate[std::to_underlying(EnvelopeState::RELEASE)] = effectiveRate(opReleaseRate(opOffs) * 4 + 2, ksrVal);
+	cache.egRate[std::to_underlying(EnvelopeState::ATTACK)] = narrow_cast<uint8_t>(effectiveRate(opAttackRate(opOffs) * 2, ksrVal));
+	cache.egRate[std::to_underlying(EnvelopeState::DECAY)] = narrow_cast<uint8_t>(effectiveRate(opDecayRate(opOffs) * 2, ksrVal));
+	cache.egRate[std::to_underlying(EnvelopeState::SUSTAIN)] = narrow_cast<uint8_t>(effectiveRate(opSustainRate(opOffs) * 2, ksrVal));
+	cache.egRate[std::to_underlying(EnvelopeState::RELEASE)] = narrow_cast<uint8_t>(effectiveRate(opReleaseRate(opOffs) * 4 + 2, ksrVal));
 
 	// SSG-EG shape and the LFO AM enable, read per sample otherwise
 	cache.ssgEgMode = uint8_t(opSsgEgMode(opOffs));
@@ -1427,7 +1413,7 @@ AdpcmAChannel::OutputPlan AdpcmAChannel::makeOutputPlan(
 	// convert into a shift and a multiplier
 	// QUESTION: verify this from other sources
 	plan.mul = 15 - (vol & 7);
-	plan.shift = 4 + 1 + (vol >> 3);
+	plan.shift = narrow_cast<uint8_t>(4 + 1 + (vol >> 3));
 
 	// a maximum combined volume adds nothing, and neither does a closed pan
 	plan.panMask = 0;
@@ -1485,27 +1471,15 @@ void AdpcmAEngine::generate(std::span<float*, CHANNELS> buffers, unsigned num, u
 			}
 		} else {
 			// Only clock() changes the accumulator, so the scaled sample is
-			// recomputed there instead of once per sample. A closed pan side
-			// keeps adding zero.
-			const bool panLeft  = (plan.panMask & 1) != 0;
-			const bool panRight = (plan.panMask & 2) != 0;
-			float left  = 0.0f;
-			float right = 0.0f;
-			auto rescale = [&] {
-				float value = float(channel.sample(plan));
-				left  = panLeft  ? value : 0.0f;
-				right = panRight ? value : 0.0f;
-			};
-			rescale();
+			// recomputed there instead of once per sample.
+			float value = float(channel.sample(plan));
 			for (unsigned i = 0; i < num; ++i) {
 				env = stepEgCounter(env);
 				if ((env & 3) == 0 && (low || (env & 4) == 0)) {
 					channel.clock(end, rom);
-					rescale();
+					value = float(channel.sample(plan));
 				}
-				unsigned pos = i * 2;
-				buf[pos + 0] += left;
-				buf[pos + 1] += right;
+				buf[i] += value;
 			}
 		}
 	}
@@ -1665,7 +1639,7 @@ bool AdpcmBChannel::consumeNibble()
 			}
 		} else {
 			// if CPU-driven, copy the next byte (clockEmu() raises BRDY)
-			curByte = registers.cpuData();
+			curByte = narrow_cast<uint8_t>(registers.cpuData());
 		}
 	}
 
@@ -1809,9 +1783,6 @@ void AdpcmBChannel::generate(float* buffer, unsigned num, const OutputPlan& plan
 {
 	if (num == 0) return;
 
-	const bool panLeft  = (plan.panMask & 1) != 0;
-	const bool panRight = (plan.panMask & 2) != 0;
-
 	// The decode state and delta-N are registers, so they are read once.
 	// Without decoding the position never moves, and neither does it without
 	// a step, so in both cases the held sample repeats for the whole run.
@@ -1831,20 +1802,8 @@ void AdpcmBChannel::generate(float* buffer, unsigned num, const OutputPlan& plan
 		return float(sample(plan));
 	};
 
-	if (panLeft && panRight) {
-		for (unsigned i = 0; i < num; ++i) {
-			float value = tick();
-			buffer[2 * i + 0] += value;
-			buffer[2 * i + 1] += value;
-		}
-	} else if (panLeft) {
-		for (unsigned i = 0; i < num; ++i) {
-			buffer[2 * i + 0] += tick();
-		}
-	} else {
-		for (unsigned i = 0; i < num; ++i) {
-			buffer[2 * i + 1] += tick();
-		}
+	for (unsigned i = 0; i < num; ++i) {
+		buffer[i] += tick();
 	}
 }
 
@@ -1865,7 +1824,7 @@ uint8_t AdpcmBChannel::peek(uint32_t regNum) const
 	// Observe the next CPU read without consuming dummy reads, advancing RAM,
 	// changing EOS/BRDY or invoking a potentially destructive host read.
 	if (regNum == 0x08 && !registers.execute() && !registers.record() && registers.external()) {
-		if (cpuWriteActive) return registers.cpuData();
+		if (cpuWriteActive) return narrow_cast<uint8_t>(registers.cpuData());
 		if (dummyRead == 0) return ram[emu.address & 0x3ffff];
 	}
 	return 0;
@@ -1879,7 +1838,7 @@ uint8_t AdpcmBChannel::read(uint32_t regNum)
 	if (regNum == 0x08 && !registers.execute() && !registers.record() && registers.external()) {
 		// A mode change alone does not terminate an unfinished RAM writer.
 		// Until RESET, the CPU sees its last data-buffer byte (Makoto V4).
-		if (cpuWriteActive) return registers.cpuData();
+		if (cpuWriteActive) return narrow_cast<uint8_t>(registers.cpuData());
 
 		// two dummy reads are consumed first
 		if (dummyRead != 0) {
@@ -2215,6 +2174,7 @@ void YM2608::reset(EmuTime time)
 
 	ssg.reset(time);
 	applyRates(time);
+	updateChannelFactors(time);
 	busyEnd = time;
 }
 
@@ -2244,14 +2204,14 @@ uint8_t YM2608::peekPort(unsigned port, EmuTime time) const
 	auto busy = (time < busyEnd) ? STATUS_BUSY : 0;
 	switch (port & 3) {
 	case 0:
-		return (fm.status() & (ym2608::FmEngine::STATUS_TIMER_A | ym2608::FmEngine::STATUS_TIMER_B)) | busy;
+		return narrow_cast<uint8_t>((fm.status() & (ym2608::FmEngine::STATUS_TIMER_A | ym2608::FmEngine::STATUS_TIMER_B)) | busy);
 	case 1:
 		if (addressLatch < 0x10) {
 			return ssg.peekRegister(addressLatch, time);
 		}
 		return (addressLatch == 0xff) ? 1 : 0;
 	case 2:
-		return statusHi() | busy;
+		return narrow_cast<uint8_t>(statusHi() | busy);
 	case 3:
 		return ((addressLatch & 0xff) < 0x10) ? adpcmB.peek(addressLatch & 0x0f) : 0;
 	default:
@@ -2317,7 +2277,7 @@ void YM2608::syncAdpcmBStatus()
 	// ymfm only pushed ADPCM flags into the IRQ line when status-hi was read.
 	// Raise or clear them whenever the ADPCM-B engine may have changed them.
 	uint8_t status = statusHi();
-	fm.setResetStatus(status, ~status);
+	fm.setResetStatus(status, uint8_t(~status));
 }
 
 void YM2608::sync(EmuTime time)
@@ -2411,8 +2371,11 @@ void YM2608::writeRegister(unsigned regNum, uint8_t data, EmuTime time)
 		}
 	} else {
 		// 20-28, 2A-FF, 111-1FF: write to FM
-		fm.writeReg(regNum, data, time);
+		fm.writeReg(narrow_cast<uint16_t>(regNum), data, time);
 	}
+
+	// the write may have changed the left/right output enable bits
+	updateChannelFactors(time);
 
 	// mark busy for a bit
 	busyEnd = time + Clock<CLOCK>::duration(32 * fm.clockPrescale());
@@ -2432,7 +2395,7 @@ uint8_t YM2608::peekRegister(unsigned regNum, EmuTime time) const
 	} else if (regNum == 0x110) {
 		return flagControl;
 	} else {
-		return fm.readReg(regNum);
+		return fm.readReg(narrow_cast<uint16_t>(regNum));
 	}
 }
 
@@ -2450,6 +2413,23 @@ void YM2608::applyRates(EmuTime time)
 	                                          :  8);
 	fmPart.rate(fmRate);
 	ssg.setClockFrequency(float(8 * ssgRate), time);
+}
+
+void YM2608::updateChannelFactors(EmuTime time)
+{
+	// All channels are mono, each with a left and a right output enable
+	// bit. SoundDevice applies those bits (and does nothing when none of
+	// them changed).
+	// The channel numbers are those of generateFM().
+	std::array<SoundDevice::ChannelFactors, 13> factors;
+	for (unsigned c = 0; c < 6; ++c) {
+		factors[c] = SoundDevice::channelOutputs(c, fm.outputLeft(c), fm.outputRight(c));
+	}
+	factors[6] = SoundDevice::channelOutputs(6, adpcmB.outputLeft(), adpcmB.outputRight());
+	for (unsigned c = 0; c < 6; ++c) {
+		factors[c + 7] = SoundDevice::channelOutputs(c + 7, adpcmA.outputLeft(c), adpcmA.outputRight(c));
+	}
+	fmPart.setChannelFactors(factors, time);
 }
 
 bool YM2608::isBusy(EmuTime time) const
@@ -2482,7 +2462,7 @@ void YM2608::generateFM(std::span<float*> buffers, unsigned num)
 YM2608::FmPart::FmPart(DeviceConfig& config, std::string_view name_)
 	: ResampledSoundDevice(
 		config.getMotherBoard(), name_,
-		"Makoto FM, rhythm and ADPCM", 13, (CLOCK + 72) / 144, true)
+		"Makoto FM, rhythm and ADPCM", 13, (CLOCK + 72) / 144, Output::STEREO)
 {
 	registerSound(config);
 }
@@ -2565,6 +2545,7 @@ void YM2608::serialize(Archive& ar, unsigned /*version*/)
 	if constexpr (Archive::IS_LOADER) {
 		fm.setIrqMask(irqEnable & ~flagControl & 0x1f);
 		applyRates(fm.getCurrentTime());
+		updateChannelFactors(fm.getCurrentTime());
 		// only reschedule after all members have been restored
 		adpcmB.schedule();
 	}

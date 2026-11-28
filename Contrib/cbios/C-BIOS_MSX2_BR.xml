@@ -8,6 +8,7 @@
     <release_year>2010</release_year>
     <description>An MSX2 machine using C-BIOS, with Brazillian settings, like 60Hz interrupt frequency.</description>
     <type>MSX2</type>
+    <region>br</region>
   </info>
 
   <MapperReadBackBits>largest</MapperReadBackBits>
@@ -20,7 +21,7 @@
       <ROM id="C-BIOS Main ROM">
         <mem base="0x0000" size="0x8000"/>
         <rom>
-          <sha1>f38ce627dcdfad39c892cc8125a0b3b2106775e9</sha1>
+          <sha1>b56bac8f468b329c79e46478396b17adcb4263aa</sha1>
           <filename>cbios_main_msx2_br.rom</filename>
         </rom>
       </ROM>
@@ -28,7 +29,7 @@
       <ROM id="C-BIOS Logo ROM">
         <mem base="0x8000" size="0x4000"/>
         <rom>
-          <sha1>d4e5b98ce23573669fb44447582d656e390791c0</sha1>
+          <sha1>d293cf2d50ac057bea93701a7d3f0a5505cc7dfd</sha1>
           <filename>cbios_logo_msx2.rom</filename>
         </rom>
       </ROM>
@@ -44,7 +45,7 @@
         <ROM id="C-BIOS Sub ROM">
           <mem base="0x0000" size="0x4000"/>
           <rom>
-            <sha1>2fcb40413e7d373f0f2dbdc815ce18746ddf3684</sha1>
+            <sha1>1e0e312e072c409b23abbbe24806e6b59b303ade</sha1>
             <filename>cbios_sub.rom</filename>
           </rom>
         </ROM>

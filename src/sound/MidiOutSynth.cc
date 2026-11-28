@@ -175,7 +175,7 @@ MidiSynthSound::MidiSynthSound(MSXMotherBoard& motherBoard, FontRef ref_)
 try
 	: SoundDevice(motherBoard.getMSXMixer(), "MIDI-synth",
 	              "General MIDI synthesizer (SoundFont)",
-	              1, 44100, true)
+	              1, 44100, SoundDevice::Output::STEREO)
 	, ref(ref_)
 	, font(ref_.font)
 {

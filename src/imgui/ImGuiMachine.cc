@@ -152,7 +152,7 @@ void ImGuiMachine::showMenu(MSXMotherBoard* motherBoard)
 		auto& reactor = manager.getReactor();
 		const auto& hotKey = reactor.getHotKey();
 
-		ImGui::MenuItem("Select MSX machine...", nullptr, &showSelectMachine);
+		ImGui::MenuItem("Select MSX machine...", nullptr, &selectMachineWindow.open);
 		showRecentMachinesMenu();
 
 		auto showSetupDepthLevelSelector = [&](const std::string& displayText, const bool includeNone, SetupDepth currentDepth) {
@@ -557,7 +557,7 @@ void ImGuiMachine::showSetupOverviewMachineEdit(MachineInfo& info)
 			}
 			if (ImGui::TableNextColumn()) {
 				if (ImGui::Selectable(info.displayName.c_str())) {
-					showSelectMachine = true;
+					selectMachineWindow.raise();
 				}
 			}
 			if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_NoSharedDelay | ImGuiHoveredFlags_Stationary)) {
@@ -667,11 +667,11 @@ void ImGuiMachine::showSetupOverviewMedia(MSXMotherBoard& motherBoard, Mode mode
 					bool isEmpty = target->getString().empty();
 					auto targetStr = isEmpty ? EMPTY : target->getString();
 
-					auto formatMediaName = [](std::string_view name) {
+					auto formatMediaName = [&](std::string_view name) {
+						if (name.starts_with("hd")) return ImGuiMedia::hdDisplayName(&motherBoard, name);
 						constexpr auto multiSlotMediaDeviceTab = std::to_array<std::pair<std::string_view, std::string_view>>({
 							{"cart", "Cartridge Slot"},
 							{"disk", "Disk Drive"    },
-							{"hd"  , "Hard Disk"     },
 							{"cd"  , "CDROM Drive"   },
 							{"ls"  , "LS120 Drive"   },
 						});
@@ -783,7 +783,7 @@ void ImGuiMachine::showSetupOverviewState(MSXMotherBoard& motherBoard, ImGuiTree
 
 void ImGuiMachine::paint(MSXMotherBoard* motherBoard)
 {
-	if (showSelectMachine) {
+	if (selectMachineWindow.open) {
 		paintSelectMachine(motherBoard);
 	}
 	if (showTestHardware) {
@@ -792,7 +792,11 @@ void ImGuiMachine::paint(MSXMotherBoard* motherBoard)
 	if (showQuickSetupEditor) {
 		ImGui::SetNextWindowSize(ImVec2(0, 0)); // 0,0 will auto-size based on content
 		im::Window("Quick Setup Editor", &showQuickSetupEditor, [&]{
-			showSetupOverviewEdit(*motherBoard);
+			if (motherBoard) {
+				showSetupOverviewEdit(*motherBoard);
+			} else {
+				ImGui::TextUnformatted("No machine present.");
+			}
 		});
 	}
 }
@@ -800,7 +804,7 @@ void ImGuiMachine::paint(MSXMotherBoard* motherBoard)
 void ImGuiMachine::paintSelectMachine(const MSXMotherBoard* motherBoard)
 {
 	ImGui::SetNextWindowSize(gl::vec2{29, 26} * ImGui::GetFontSize(), ImGuiCond_FirstUseEver);
-	im::Window("Select MSX machine", &showSelectMachine, [&]{
+	im::Window("Select MSX machine", selectMachineWindow, [&]{
 		auto& reactor = manager.getReactor();
 		auto instances = reactor.getMachineIDs();
 		auto currentInstance = reactor.getMachineID();
@@ -858,7 +862,7 @@ void ImGuiMachine::paintSelectMachine(const MSXMotherBoard* motherBoard)
 						doubleClickToSelect ? ImGuiSelectableFlags_AllowDoubleClick: ImGuiSelectableFlags_None)) {
 					newMachineConfig = info.configName;
 					if (ok && (doubleClickToSelect ? ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) : true)) {
-						showSelectMachine = false; // close window
+						selectMachineWindow.open = false; // close window
 						manager.executeDelayed(makeTclList("machine", newMachineConfig));
 						addRecentItem(recentMachines, newMachineConfig);
 					}

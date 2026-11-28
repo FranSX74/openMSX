@@ -2,6 +2,7 @@
 #define KEYBOARD_HH
 
 #include "KeyboardSettings.hh"
+#include "KeyboardInfo.hh"
 #include "MSXEventListener.hh"
 #include "StateChangeListener.hh"
 #include "UnicodeKeymap.hh"
@@ -82,6 +83,13 @@ public:
 	 */
 	[[nodiscard]] std::span<const uint8_t, KeyMatrixPosition::NUM_ROWS> getKeys() const;
 
+	[[nodiscard]] Matrix getMatrix() const { return matrixType; }
+	/** Does the MSX have a numeric keypad (or is it enabled anyway)? */
+	[[nodiscard]] bool isKeypadEnabled() const {
+		return hasKeypad || keyboardSettings.getAlwaysEnableKeypad();
+	}
+	[[nodiscard]] const UnicodeKeymap& getUnicodeKeymap() const { return unicodeKeymap; }
+
 	void transferHostKeyMatrix(const Keyboard& source);
 	void setFocus(bool newFocus, EmuTime time);
 
@@ -142,6 +150,8 @@ private:
 	EventDistributor& eventDistributor;
 
 	std::span<const KeyCodeMsxMapping> keyCodeTab;
+	// keyCodeTab adapted to the keyboard layout of this MSX, for CHARACTER mode
+	std::vector<KeyCodeMsxMapping> characterKeyCodeTab;
 	std::span<const ScanCodeMsxMapping> scanCodeTab;
 	bool combinedShiftFlag;
 
@@ -164,6 +174,13 @@ private:
 			     EmuTime time) override;
 		[[nodiscard]] std::string help(std::span<const TclObject> tokens) const override;
 	} keyMatrixDownCmd;
+
+	struct KeyPositionCmd final : Command {
+		KeyPositionCmd(CommandController& commandController);
+		void execute(std::span<const TclObject> tokens, TclObject& result) override;
+		[[nodiscard]] std::string help(std::span<const TclObject> tokens) const override;
+		void tabCompletion(std::vector<std::string>& tokens) const override;
+	} keyPositionCmd;
 
 	class KeyInserter final : public RecordedCommand, public Schedulable {
 	public:
@@ -264,6 +281,8 @@ private:
 	private:
 		// Schedulable
 		void executeUntil(EmuTime time) override;
+
+		void processFront(EmuTime time, bool late);
 	private:
 		std::deque<Event> eventQueue;
 		Interpreter& interp;
@@ -277,6 +296,8 @@ private:
 	} keybDebuggable;
 
 	UnicodeKeymap unicodeKeymap;
+	KeyboardInfo keyboardInfo;
+	const Matrix matrixType;
 
 	// Remembers the last unicode for a key-press-scancode. To be used later
 	// on the corresponding key-release, because those don't have unicode info.
@@ -320,6 +341,11 @@ private:
 	  * the emulated machine.
 	  */
 	uint8_t locksOn = 0;
+	/** In CHARACTER mode a press of the CODE/KANA lock key is a short
+	  * tap on the MSX, see processCodeKanaChange(). True from the press
+	  * until its release is scheduled, see MsxKeyEventQueue::executeUntil().
+	  */
+	bool codeKanaTemporarilyPressed = false;
 
 	/*  Countermeasure for missing Release events on Japanese keyboard s*/
 	enum class HostKeyMap : uint8_t { UNKNOWN, EN, JP };

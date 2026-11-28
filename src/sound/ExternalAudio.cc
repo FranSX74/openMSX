@@ -118,7 +118,8 @@ static DeviceConfig makeConfig(MSXMotherBoard& motherBoard)
 
 ExternalAudioSound::ExternalAudioSound(MSXMotherBoard& motherBoard)
 	: SoundDevice(motherBoard.getMSXMixer(), "external-audio",
-	              "Audio of the external video source", 1, 44100, true)
+	              "Audio of the external video source", 1, 44100,
+	              SoundDevice::Output::STEREO)
 	, mixer(motherBoard.getMSXMixer())
 	, fileSetting(motherBoard.getCommandController(), "external_audio_file",
 	              "ring buffer file with the audio of the external video "

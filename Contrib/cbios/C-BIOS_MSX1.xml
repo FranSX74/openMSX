@@ -8,6 +8,7 @@
     <release_year>2003</release_year>
     <description>An MSX1 machine using C-BIOS, with an international keyboard layout and 60Hz interrupt frequency.</description>
     <type>MSX</type>
+    <region>int</region>
   </info>
 
   <CassettePort/>
@@ -18,7 +19,7 @@
       <ROM id="C-BIOS Main ROM">
         <mem base="0x0000" size="0x8000"/>
         <rom>
-          <sha1>2f997e8a57528518c82ab3693fdae243dbbcc508</sha1>
+          <sha1>a368d90318e6e77750c4a30bd6bccb19c15ce99a</sha1>
           <filename>cbios_main_msx1.rom</filename>
         </rom>
       </ROM>
@@ -26,7 +27,7 @@
       <ROM id="C-BIOS Logo ROM">
         <mem base="0x8000" size="0x4000"/>
         <rom>
-          <sha1>9fbbe400dbaf186aeba42e170d9424b032412c42</sha1>
+          <sha1>427e9f97c0db5648a591506c764c6d233ad4719d</sha1>
           <filename>cbios_logo_msx1.rom</filename>
         </rom>
       </ROM>

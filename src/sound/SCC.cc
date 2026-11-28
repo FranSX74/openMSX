@@ -104,6 +104,7 @@
 
 #include "cstd.hh"
 #include "enumerate.hh"
+#include "narrow.hh"
 #include "outer.hh"
 #include "serialize.hh"
 #include "unreachable.hh"
@@ -124,9 +125,9 @@ static constexpr auto calcDescription(SCC::Mode mode)
 }
 
 SCC::SCC(const std::string& name_, const DeviceConfig& config,
-         EmuTime time, Mode mode)
+         EmuTime time, Mode mode, Output output)
 	: ResampledSoundDevice(
-		config.getMotherBoard(), name_, calcDescription(mode), 5, INPUT_RATE, false)
+		config.getMotherBoard(), name_, calcDescription(mode), 5, INPUT_RATE, output)
 	, debuggable(config.getMotherBoard(), getName())
 	, deformTimer(time)
 	, currentMode(mode)
@@ -260,7 +261,7 @@ uint8_t SCC::readWave(unsigned channel, unsigned address, EmuTime time) const
 	if (!rotate[channel]) {
 		return wave[channel][address & 0x1F];
 	} else {
-		unsigned ticks = deformTimer.getTicksTill(time);
+		auto ticks = narrow_cast<unsigned>(deformTimer.getTicksTill(time));
 		unsigned periodCh = ((channel == 3) &&
 		                     (currentMode != Mode::Plus) &&
 		                     ((deformValue & 0xC0) == 0x40))
@@ -566,8 +567,16 @@ void SCC::Debuggable::write(unsigned address, uint8_t value, EmuTime time)
 {
 	auto& scc = OUTER(SCC, debuggable);
 	if (address < 0xA0) {
-		// read wave form 1..5
-		scc.writeWave(address >> 5, address, value);
+		// write wave form 1..5
+		unsigned channel = address >> 5;
+		if ((channel == 4) && (scc.currentMode != Mode::Plus)) {
+			// Only in SCC+ mode wave form 5 is separate. In the
+			// other modes it shares its memory with wave form 4:
+			// writing one changes both.
+			channel = 3;
+		}
+		scc.updateStream(time);
+		scc.writeWave(channel, address, value);
 	} else if (address < 0xC0) {
 		// freq volume block
 		scc.setFreqVol(address, value, time);

@@ -400,7 +400,7 @@ void ImGuiSettings::showMenu(MSXMotherBoard* motherBoard)
 			});
 			ImGui::MenuItem("Select font", nullptr, &showFont);
 			ImGui::MenuItem("Edit shortcuts", nullptr, &showShortcut);
-			ImGui::MenuItem("Configure OSD icons", nullptr, &manager.osdIcons->showConfigureIcons);
+			ImGui::MenuItem("Configure OSD icons", nullptr, &manager.osdIcons->configureWindow.open);
 			ImGui::MenuItem("Fade out menu bar", nullptr, &manager.menuFade);
 			im::Menu("Status bar", [&]{
 				ImGui::Checkbox("Show", &manager.statusBarVisible);
@@ -1507,7 +1507,7 @@ void ImGuiSettings::paintJoystick(MSXMotherBoard& motherBoard, JoystickManager& 
 			ImGui::OpenPopup("bindings");
 		}
 		ImGui::SameLine();
-		if (ImGui::Button("Calibrate joystick axes")) showCalibrateJoystick = true;
+		if (ImGui::Button("Calibrate joystick axes")) calibrateWindow.raise();
 		im::Popup("bindings", [&]{
 			auto addOrSet = [&](auto getBindings) {
 				if (ImGui::MenuItem("Add to current bindings")) {
@@ -1704,7 +1704,7 @@ void ImGuiSettings::paintCalibrate(JoystickManager& joystickManager)
 {
 	auto s = ImGui::GetFontSize();
 	ImGui::SetNextWindowSize(gl::vec2{32, 25} * s, ImGuiCond_FirstUseEver);
-	im::Window("Calibrate joysticks", &showCalibrateJoystick, [&]{
+	im::Window("Calibrate joysticks", calibrateWindow, [&]{
 		auto joysticks = joystickManager.getConnectedJoysticks();
 		bool disabled = joysticks.empty();
 		if (selectedJoystick >= joysticks.size()) selectedJoystick = 0;
@@ -1861,7 +1861,7 @@ void ImGuiSettings::paintCalibrate(JoystickManager& joystickManager)
 				[&](gl::vec2 p) { return p * gl::vec2{graphWidth, -graphHeight} + gl::vec2{graphLeft, origin.y}; },
 				0.0f, 1.0f, points);
 			points.emplace_back(arrowRight.x, graphTop);
-			drawList->AddPolyline(points.data(), points.size(), white, 4.0f);
+			drawList->AddPolyline(points.data(), narrow_cast<int>(points.size()), white, 4.0f);
 
 			auto numAxes = disabled ? 0 : joystickManager.getNumAxes(joysticks[selectedJoystick]).value_or(0);
 			for (auto axis : xrange(int(numAxes))) {
@@ -2095,7 +2095,7 @@ void ImGuiSettings::paint(MSXMotherBoard* motherBoard)
 	} else {
 		deinitListener();
 	}
-	if (showCalibrateJoystick) paintCalibrate(joystickManager);
+	if (calibrateWindow.open) paintCalibrate(joystickManager);
 	if (showFont) paintFont();
 	if (showShortcut) paintShortcut();
 	if (showExternalVideo) paintExternalVideo();

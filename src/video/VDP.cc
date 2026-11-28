@@ -2871,8 +2871,10 @@ void VDP::serialize(Archive& ar, unsigned serVersion)
 		             "tmsSkipFromOwed", tmsSkipFromOwed);
 	}
 	// Upstream stores these from version 15 on. This branch already used
-	// versions 16-21 (FERPECT MSX1 fields) without them, so they come in 22.
-	if (ar.versionAtLeast(serVersion, 22)) {
+	// versions 16-21 (FERPECT MSX1 fields) without them, so they come in 22;
+	// version 15 is a savestate of upstream openMSX, which has them too.
+	if (ar.versionAtLeast(serVersion, 22) ||
+	    (Archive::IS_LOADER && (serVersion == 15))) {
 		ar.serialize("statusReg0ReadTime", statusReg0ReadTime,
 		             "fSetTime",           fSetTime,
 		             "statusReg1ReadTime", statusReg1ReadTime,

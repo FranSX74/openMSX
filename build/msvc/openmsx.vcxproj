@@ -560,6 +560,7 @@
     <ClCompile Include="$(OpenMSXSrcDir)\input\JoyMega.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\input\JoyHandle.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\input\Keyboard.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\input\KeyboardInfo.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\input\KeyboardSettings.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\input\MSXJoystick.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\input\MagicKey.cc" />
@@ -671,6 +672,7 @@
     <ClCompile Include="$(OpenMSXSrcDir)\memory\SdCard.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\memory\SdMapperV1.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\memory\RomDooly.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\memory\Y8960Cartridge.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\memory\Yamanooto.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\settings\BooleanSetting.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\settings\EnumSetting.cc" />
@@ -746,6 +748,7 @@
     <ClCompile Include="$(OpenMSXSrcDir)\thread\Timer.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\network\EmulatedEsp32.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\network\SMXWiFi.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\network\GR8NETTimer.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\network\UnapiNet.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\utils\DeltaBlock.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\utils\Tiger.cc" />
@@ -1202,6 +1205,7 @@
     <None Include="$(OpenMSXSrcDir)\input\JoystickPort.hh" />
     <None Include="$(OpenMSXSrcDir)\input\JoyTap.hh" />
     <None Include="$(OpenMSXSrcDir)\input\Keyboard.hh" />
+    <None Include="$(OpenMSXSrcDir)\input\KeyboardInfo.hh" />
     <None Include="$(OpenMSXSrcDir)\input\KeyboardSettings.hh" />
     <None Include="$(OpenMSXSrcDir)\input\MSXJoystick.hh" />
     <None Include="$(OpenMSXSrcDir)\input\MagicKey.hh" />
@@ -1317,6 +1321,7 @@
     <None Include="$(OpenMSXSrcDir)\memory\ROMHunterMk2.hh" />
     <None Include="$(OpenMSXSrcDir)\memory\SdCard.cc.hh" />
     <None Include="$(OpenMSXSrcDir)\memory\RomDooly.hh" />
+    <None Include="$(OpenMSXSrcDir)\memory\Y8960Cartridge.hh" />
     <None Include="$(OpenMSXSrcDir)\memory\Yamanooto.hh" />
     <None Include="$(OpenMSXSrcDir)\resource\openmsx.ico" />
     <None Include="$(OpenMSXSrcDir)\settings\BooleanSetting.hh" />
@@ -1368,7 +1373,6 @@
     <None Include="$(OpenMSXSrcDir)\sound\ResampledSoundDevice.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\ResampleAlgo.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\ResampleBlip.hh" />
-    <None Include="$(OpenMSXSrcDir)\sound\ResampleCoeffs.ii" />
     <None Include="$(OpenMSXSrcDir)\sound\ResampleHQ.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\ResampleTrivial.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\SamplePlayer.hh" />
@@ -1404,6 +1408,7 @@
     <None Include="$(OpenMSXSrcDir)\thread\Timer.hh" />
     <None Include="$(OpenMSXSrcDir)\network\EmulatedEsp32.hh" />
     <None Include="$(OpenMSXSrcDir)\network\SMXWiFi.hh" />
+    <None Include="$(OpenMSXSrcDir)\network\GR8NETTimer.hh" />
     <None Include="$(OpenMSXSrcDir)\network\UnapiNet.hh" />
     <None Include="$(OpenMSXSrcDir)\network\UnapiNetWire.hh" />
     <None Include="$(OpenMSXSrcDir)\utils\Aligned.hh" />

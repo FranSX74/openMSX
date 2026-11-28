@@ -12,6 +12,7 @@
 #include "Filename.hh"
 #include "MSXException.hh"
 
+#include "narrow.hh"
 #include "xrange.hh"
 
 #include <algorithm>

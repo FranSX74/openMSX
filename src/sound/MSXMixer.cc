@@ -514,10 +514,8 @@ void MSXMixer::generate(std::span<StereoFloat> output, EmuTime time)
 			// device generates stereo output
 			auto l2 = info.left2;
 			auto r2 = info.right2;
-			if (l1 == r2) {
+			if ((l1 == r2) && (l2 == 0.0f) && (r1 == 0.0f)) {
 				// no re-panning
-				assert(l2 == 0.0f);
-				assert(r1 == 0.0f);
 				if (!(usedBuffers & HAS_STEREO_FLAG)) {
 					// generate in 'stereoBuf' (because it was still empty)
 					// then multiply in-place
@@ -729,43 +727,56 @@ void MSXMixer::updateVolumeParams(SoundDeviceInfo& info) const
 	int dVolume = info.volumeSetting->getInt();
 	float volume = info.defaultVolume * narrow<float>(mVolume) * narrow<float>(dVolume) * (1.0f / (100.0f * 100.0f));
 	if (!info.device->isExternalSource()) volume *= internalGain;
-	int balance = info.balanceSetting->getInt();
+	// The balance of the whole device: -1: fully left, 0: center, +1: fully right
+	float balance = narrow<float>(info.balanceSetting->getInt()) * (1.0f / 100.0f);
+	// See SoundDevice::calcBalance() and CENTER_GAIN: the factors of
+	// calcBalance() are relative to the center position.
+	float centerVolume = volume * SoundDevice::CENTER_GAIN;
 	auto [l1, r1, l2, r2] = [&] {
 		if (info.device->isStereo()) {
-			if (balance < 0) {
-				float b = (narrow<float>(balance) + 100.0f) * (1.0f / 100.0f);
-				return std::tuple{
-					/*l1 =*/ volume,
-					/*r1 =*/ 0.0f,
-					/*l2 =*/ volume * sqrtf(std::max(0.0f, 1.0f - b)),
-					/*r2 =*/ volume * sqrtf(std::max(0.0f,        b))
-				};
-			} else {
-				float b = narrow<float>(balance) * (1.0f / 100.0f);
-				return std::tuple{
-					/*l1 =*/ volume * sqrtf(std::max(0.0f, 1.0f - b)),
-					/*r1 =*/ volume * sqrtf(std::max(0.0f,        b)),
-					/*l2 =*/ 0.0f,
-					/*r2 =*/ volume
-				};
-			}
-		} else {
-			// make sure that in case of rounding errors
-			// we don't take sqrt() of negative numbers
-			float b = (narrow<float>(balance) + 100.0f) * (1.0f / 200.0f);
+			// The left output of the device is a sound at position
+			// -1, the right output a sound at position +1. The
+			// balance moves one of these towards the other side:
+			// e.g. with balance=+1 both are fully right. So the
+			// balance of the individual channels of the device
+			// (which is already in its left/right output) remains
+			// as much as possible.
+			auto left  = SoundDevice::calcBalance(-1.0f + 2.0f * std::max(0.0f, balance));
+			auto right = SoundDevice::calcBalance( 1.0f + 2.0f * std::min(0.0f, balance));
+			// Position -1 or +1 has factor sqrt(2) relative to
+			// the center, but here that position means 'unchanged'.
+			float v = centerVolume * SoundDevice::CENTER_GAIN;
 			return std::tuple{
-				/*l1 =*/ volume * sqrtf(std::max(0.0f, 1.0f - b)),
-				/*r1 =*/ volume * sqrtf(std::max(0.0f,        b)),
+				/*l1 =*/ v * left.left,
+				/*r1 =*/ v * left.right,
+				/*l2 =*/ v * right.left,
+				/*r2 =*/ v * right.right
+			};
+		} else {
+			auto [left, right] = SoundDevice::calcBalance(balance);
+			return std::tuple{
+				/*l1 =*/ centerVolume * left,
+				/*r1 =*/ centerVolume * right,
 				/*l2 =*/ 0.0f, // dummy
 				/*r2 =*/ 0.0f  // dummy
 			};
 		}
 	}();
 	auto [ampL, ampR] = info.device->getAmplificationFactor();
-	info.left1  = l1 * ampL;
-	info.right1 = r1 * ampR;
-	info.left2  = l2 * ampL;
-	info.right2 = r2 * ampR;
+	if (info.device->isStereo()) {
+		// The left/right amplification factor belongs to the left/right
+		// output of the device, also for the part that the balance
+		// moves to the other side.
+		info.left1  = l1 * ampL;
+		info.right1 = r1 * ampL;
+		info.left2  = l2 * ampR;
+		info.right2 = r2 * ampR;
+	} else {
+		info.left1  = l1 * ampL;
+		info.right1 = r1 * ampR;
+		info.left2  = 0.0f; // not used
+		info.right2 = 0.0f;
+	}
 }
 
 void MSXMixer::setInternalGain(float gain)
