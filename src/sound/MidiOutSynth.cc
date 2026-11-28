@@ -155,6 +155,7 @@ private:
 private:
 	FontRef ref;
 	tsf* font;
+	std::vector<float> interleaved; // stereo output of TinySoundFont
 };
 
 static DeviceConfig makeConfig(MSXMotherBoard& motherBoard)
@@ -175,13 +176,17 @@ MidiSynthSound::MidiSynthSound(MSXMotherBoard& motherBoard, FontRef ref_)
 try
 	: SoundDevice(motherBoard.getMSXMixer(), "MIDI-synth",
 	              "General MIDI synthesizer (SoundFont)",
-	              1, 44100, true)
+	              2, 44100, SoundDevice::Output::STEREO) // channel 0: left, 1: right
 	, ref(ref_)
 	, font(ref_.font)
 {
 	tsf_set_max_voices(font, MAX_VOICES);
 	reset();
 	registerSound(makeConfig(motherBoard));
+	// The channels of a sound device are mono: one for each side.
+	auto time = motherBoard.getCurrentTime();
+	setChannelOutputs(0, true, false, time);
+	setChannelOutputs(1, false, true, time);
 } catch (...) {
 	releaseFont(ref_);
 	throw;
@@ -254,13 +259,18 @@ void MidiSynthSound::message(std::span<const uint8_t> msg, EmuTime time)
 
 void MidiSynthSound::generateChannels(std::span<float*> buffers, unsigned num)
 {
-	assert(buffers.size() == 1);
+	assert(buffers.size() == 2);
 	if (tsf_active_voice_count(font) == 0) {
-		buffers[0] = nullptr; // silence
+		buffers[0] = buffers[1] = nullptr; // silence
 		return;
 	}
-	// stereo interleaved: 'num' frames
-	tsf_render_float(font, buffers[0], narrow<int>(num), 0);
+	// TinySoundFont renders stereo interleaved: 'num' frames
+	interleaved.resize(2 * size_t(num));
+	tsf_render_float(font, interleaved.data(), narrow<int>(num), 0);
+	for (unsigned i = 0; i < num; ++i) {
+		buffers[0][i] = interleaved[2 * i + 0];
+		buffers[1][i] = interleaved[2 * i + 1];
+	}
 }
 
 bool MidiSynthSound::updateBuffer(size_t length, float* buffer, EmuTime /*time*/)
