@@ -759,7 +759,7 @@ private:
 	 */
 	void scheduleCmdEnd(EmuTime time);
 };
-SERIALIZE_CLASS_VERSION(V9990, 5);
+SERIALIZE_CLASS_VERSION(V9990, 6);
 
 } // namespace openmsx
 

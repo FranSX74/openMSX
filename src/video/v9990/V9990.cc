@@ -1000,6 +1000,7 @@ SERIALIZE_ENUM(V9990DisplayMode, displayModeInfo);
 // version 3: added vramReadPtr, vramWritePtr, vramReadBuffer
 // version 4: removed 'userData' from Schedulable
 // version 5: added syncCmdEnd
+// version 6: added vramAccessReady (FERPECT, WAIT line)
 template<typename Archive>
 void V9990::serialize(Archive& ar, unsigned version)
 {
@@ -1052,6 +1053,12 @@ void V9990::serialize(Archive& ar, unsigned version)
 		ar.serialize("vramReadPtr",    vramReadPtr,
 		             "vramWritePtr",   vramWritePtr,
 		             "vramReadBuffer", vramReadBuffer);
+	}
+
+	if (ar.versionAtLeast(version, 6)) {
+		ar.serialize("vramAccessReady", vramAccessReady);
+	} else {
+		vramAccessReady = EmuTime::zero();
 	}
 
 	// No need to serialize 'externalVideoSource', it will be restored when
