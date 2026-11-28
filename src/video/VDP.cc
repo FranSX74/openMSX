@@ -2727,16 +2727,9 @@ void VDP::serialize(Archive& ar, unsigned serVersion)
 	             "horizontalAdjust",     horizontalAdjust,
 	             "registers",            controlRegs,
 	             "blinkCount",           blinkCount,
-	             "vramPointer",          vramPointer);
-	if (ar.versionAtLeast(serVersion, 19)) {
-		ar.serialize("palette", palette);
-	} else {
-		// before the V9968 the palette had 16 entries
-		std::array<uint16_t, 16> pal16;
-		ar.serialize("palette", pal16);
-		for (auto i : xrange(256)) palette[i] = pal16[i & 15];
-	}
-	ar.serialize("isDisplayArea",        isDisplayArea,
+	             "vramPointer",          vramPointer,
+	             "palette",              palette,
+	             "isDisplayArea",        isDisplayArea,
 	             "palTiming",            palTiming,
 	             "interlaced",           interlaced,
 	             "statusReg0",           statusReg0,
