@@ -1,0 +1,27 @@
+<?xml version="1.0" ?>
+<!DOCTYPE msxconfig SYSTEM 'msxconfig2.dtd'>
+<msxconfig>
+  <info>
+    <name>JLPiCart</name>
+    <manufacturer>Manuel Martinez Torres</manufacturer>
+    <code/>
+    <release_year>2025</release_year>
+    <description>Cartridge built around an RP2350B microcontroller. High-level emulation of its public firmware: ROM and mapper cartridges and the Z80 stub, driven with the 'jlpicart' command.</description>
+    <type>multi-function cartridge</type>
+  </info>
+  <devices>
+    <primary slot="any">
+      <secondary slot="any">
+        <JLPiCart id="JLPiCart">
+          <mem base="0x0000" size="0x10000"/>
+          <!-- The cartridge can answer any I/O port. Declare here the
+               ports your firmware uses and answer them from Tcl with
+               'jlpicart io read <proc>' and 'jlpicart io write <proc>',
+               for example:
+          <io base="0x40" num="4"/>
+          -->
+        </JLPiCart>
+      </secondary>
+    </primary>
+  </devices>
+</msxconfig>

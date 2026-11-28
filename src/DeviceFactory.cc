@@ -6,6 +6,7 @@
 #include "CanonFDC.hh"
 #include "CanonWordProcessor.hh"
 #include "Carnivore2.hh"
+#include "JLPiCart.hh"
 #include "ChakkariCopy.hh"
 #include "ColecoJoystickIO.hh"
 #include "ColecoSuperGameModule.hh"
@@ -266,6 +267,8 @@ std::unique_ptr<MSXDevice> DeviceFactory::create(DeviceConfig& conf)
 		result = std::make_unique<BeerIDE>(conf);
 	} else if (type == "SunriseIDE") {
 		result = std::make_unique<SunriseIDE>(conf);
+	} else if (type == "JLPiCart") {
+		result = std::make_unique<JLPiCart>(conf);
 	} else if (type == "UnapiNet") {
 		result = std::make_unique<UnapiNet>(conf);
 	} else if (type == "GR8NETTimer") {
