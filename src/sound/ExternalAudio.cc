@@ -118,8 +118,8 @@ static DeviceConfig makeConfig(MSXMotherBoard& motherBoard)
 
 ExternalAudioSound::ExternalAudioSound(MSXMotherBoard& motherBoard)
 	: SoundDevice(motherBoard.getMSXMixer(), "external-audio",
-	              "Audio of the external video source", 1, 44100,
-	              SoundDevice::Output::STEREO)
+	              "Audio of the external video source", 2, 44100,
+	              SoundDevice::Output::STEREO) // channel 0: left, 1: right
 	, mixer(motherBoard.getMSXMixer())
 	, fileSetting(motherBoard.getCommandController(), "external_audio_file",
 	              "ring buffer file with the audio of the external video "
@@ -138,6 +138,10 @@ ExternalAudioSound::ExternalAudioSound(MSXMotherBoard& motherBoard)
 	                false)
 {
 	registerSound(makeConfig(motherBoard));
+	// The channels of a sound device are mono: one for each side.
+	auto time = motherBoard.getCurrentTime();
+	setChannelOutputs(0, true, false, time);
+	setChannelOutputs(1, false, true, time);
 	mixSetting.attach(*this);
 	applyMix();
 }
@@ -261,14 +265,15 @@ bool ExternalAudioSound::readFrames(uint64_t first, size_t count)
 // converted to the host rate with a cubic interpolation.
 void ExternalAudioSound::generateChannels(std::span<float*> buffers, unsigned num)
 {
-	assert(buffers.size() == 1);
+	assert(buffers.size() == 2);
+	auto silence = [&] { buffers[0] = buffers[1] = nullptr; };
 	if (!ensureOpen()) {
-		buffers[0] = nullptr; // silence
+		silence();
 		return;
 	}
 	uint64_t writePos = 0;
 	if (!readWritePosition(writePos)) {
-		buffers[0] = nullptr;
+		silence();
 		return;
 	}
 
@@ -286,7 +291,7 @@ void ExternalAudioSound::generateChannels(std::span<float*> buffers, unsigned nu
 	} else if (now - lastAdvance > std::chrono::milliseconds(250)) {
 		synced = false;
 		staleUntil = writePos; // what is in the buffer was already played
-		buffers[0] = nullptr;
+		silence();
 		return;
 	}
 
@@ -305,7 +310,7 @@ void ExternalAudioSound::generateChannels(std::span<float*> buffers, unsigned nu
 		// (at least one frame of margin: the interpolation also looks at the
 		// frame before the read position)
 		if (writePos <= wantedFrames || writePos - wantedFrames < staleUntil) {
-			buffers[0] = nullptr; // not enough (new) audio captured yet
+			silence(); // not enough (new) audio captured yet
 			return;
 		}
 		readPos = double(writePos - wantedFrames);
@@ -328,14 +333,14 @@ void ExternalAudioSound::generateChannels(std::span<float*> buffers, unsigned nu
 		// rebuild the delay with new audio only.
 		synced = false;
 		staleUntil = writePos;
-		buffers[0] = nullptr;
+		silence();
 		return;
 	}
 	const auto first = uint64_t(std::floor(readPos)) - 1;
 	const auto count = size_t(std::floor(last) + 3 - double(first)) + 1;
 	if (!readFrames(first, count)) {
 		closeFile();
-		buffers[0] = nullptr;
+		silence();
 		return;
 	}
 
@@ -358,7 +363,7 @@ void ExternalAudioSound::generateChannels(std::span<float*> buffers, unsigned nu
 			const float p2 = sample(k + 1, channel);
 			const float p3 = sample(k + 2, channel);
 			// Catmull-Rom spline between p1 and p2
-			buffers[0][i * 2 + channel] = p1 + 0.5f * t * (p2 - p0 +
+			buffers[channel][i] = p1 + 0.5f * t * (p2 - p0 +
 				t * (2.0f * p0 - 5.0f * p1 + 4.0f * p2 - p3 +
 				t * (3.0f * (p1 - p2) + p3 - p0)));
 		}
