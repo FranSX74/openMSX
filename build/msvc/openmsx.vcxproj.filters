@@ -1062,6 +1062,9 @@
     <ClCompile Include="$(OpenMSXSrcDir)\sound\DACSound16S.cc">
       <Filter>sound</Filter>
     </ClCompile>
+    <ClCompile Include="$(OpenMSXSrcDir)\sound\ExternalAudio.cc">
+      <Filter>sound</Filter>
+    </ClCompile>
     <ClCompile Include="$(OpenMSXSrcDir)\sound\DACSound8U.cc">
       <Filter>sound</Filter>
     </ClCompile>
@@ -1561,6 +1564,8 @@
     <ClCompile Include="$(OpenMSXSrcDir)\MSXMatsushita.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\MSXVictorHC9xSystemControl.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\MSXMotherBoard.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\MSXNMS8280Video.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\SonyHBIV1.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\MSXPPI.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\MSXPrinterPort.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\MSXRTC.cc" />
@@ -2744,6 +2749,9 @@
     <None Include="$(OpenMSXSrcDir)\sound\DACSound16S.hh">
       <Filter>sound</Filter>
     </None>
+    <None Include="$(OpenMSXSrcDir)\sound\ExternalAudio.hh">
+      <Filter>sound</Filter>
+    </None>
     <None Include="$(OpenMSXSrcDir)\sound\DACSound8U.hh">
       <Filter>sound</Filter>
     </None>
@@ -3397,6 +3405,8 @@
     <None Include="$(OpenMSXSrcDir)\MSXMatsushita.hh" />
     <None Include="$(OpenMSXSrcDir)\MSXVictorHC9xSystemControl.hh" />
     <None Include="$(OpenMSXSrcDir)\MSXMotherBoard.hh" />
+    <None Include="$(OpenMSXSrcDir)\MSXNMS8280Video.hh" />
+    <None Include="$(OpenMSXSrcDir)\SonyHBIV1.hh" />
     <None Include="$(OpenMSXSrcDir)\MSXPPI.hh" />
     <None Include="$(OpenMSXSrcDir)\MSXPrinterPort.hh" />
     <None Include="$(OpenMSXSrcDir)\MSXRTC.hh" />

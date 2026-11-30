@@ -693,6 +693,7 @@
     <ClCompile Include="$(OpenMSXSrcDir)\sound\AY8910.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\BlipBuffer.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\DACSound16S.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\sound\ExternalAudio.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\DACSound8U.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\DalSoRiR2.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\sound\DummyAudioInputDevice.cc" />
@@ -900,6 +901,8 @@
     <ClCompile Include="$(OpenMSXSrcDir)\MSXMatsushita.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\MSXVictorHC9xSystemControl.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\MSXMotherBoard.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\MSXNMS8280Video.cc" />
+    <ClCompile Include="$(OpenMSXSrcDir)\SonyHBIV1.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\MSXPPI.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\MSXPrinterPort.cc" />
     <ClCompile Include="$(OpenMSXSrcDir)\MSXRTC.cc" />
@@ -1350,6 +1353,7 @@
     <None Include="$(OpenMSXSrcDir)\sound\YM2413OkazakiConfig.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\YM2413OkazakiTable.ii" />
     <None Include="$(OpenMSXSrcDir)\sound\DACSound16S.hh" />
+    <None Include="$(OpenMSXSrcDir)\sound\ExternalAudio.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\DACSound8U.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\DalSoRiR2.hh" />
     <None Include="$(OpenMSXSrcDir)\sound\DummyAudioInputDevice.hh" />
@@ -1642,6 +1646,8 @@
     <None Include="$(OpenMSXSrcDir)\MSXMatsushita.hh" />
     <None Include="$(OpenMSXSrcDir)\MSXVictorHC9xSystemControl.hh" />
     <None Include="$(OpenMSXSrcDir)\MSXMotherBoard.hh" />
+    <None Include="$(OpenMSXSrcDir)\MSXNMS8280Video.hh" />
+    <None Include="$(OpenMSXSrcDir)\SonyHBIV1.hh" />
     <None Include="$(OpenMSXSrcDir)\MSXPPI.hh" />
     <None Include="$(OpenMSXSrcDir)\MSXPrinterPort.hh" />
     <None Include="$(OpenMSXSrcDir)\MSXRTC.hh" />
