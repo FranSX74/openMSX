@@ -11,6 +11,7 @@
 #include "serialize_meta.hh"
 #include "static_vector.hh"
 
+#include <array>
 #include <cstdint>
 #include <optional>
 
@@ -215,8 +216,16 @@ private:
 	struct CacheBuffer {
 		bool		data_en;
 		bool		already_read;
-		bool		data_mask[4];
+		std::array<bool, 4> data_mask;
 		unsigned	address;
+
+		template<typename Archive>
+		void serialize(Archive& ar, unsigned /*version*/) {
+			ar.serialize("dataEn",      data_en,
+			             "alreadyRead", already_read,
+			             "dataMask",    data_mask,
+			             "address",     address);
+		}
 	};
 
 	VDPCmdCache::CachePenalty flushCache()
@@ -433,7 +442,7 @@ private:
 	}
 
 	int cachePriority;
-	CacheBuffer cacheBuffer[CACHE_BUFFER_COUNT];
+	std::array<CacheBuffer, CACHE_BUFFER_COUNT> cacheBuffer;
 
 	/** The VDP this command engine is part of.
 	  */
@@ -521,7 +530,7 @@ private:
 
 	BooleanSetting cmdForceHsSetting;
 };
-SERIALIZE_CLASS_VERSION(VDPCmdEngine, 4);
+SERIALIZE_CLASS_VERSION(VDPCmdEngine, 5);
 
 } // namespace openmsx
 
