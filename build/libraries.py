@@ -149,8 +149,23 @@ class ALSA(Library):
 		return True
 
 	@classmethod
+	def getCompileFlags(cls, platform, linkStatic, distroRoot):
+		if platform in ('freebsd', 'dragonfly'):
+			# alsa-lib is in ports. Like for GL, the ports directory isn't
+			# added for a system library and the system compiler doesn't
+			# search it by itself; -idirafter keeps it from overriding the
+			# headers of the 3rd party libraries in the staticbindist.
+			return '-idirafter %s/include' % environ.get('LOCALBASE', '/usr/local')
+		else:
+			return super().getCompileFlags(platform, linkStatic, distroRoot)
+
+	@classmethod
 	def getLinkFlags(cls, platform, linkStatic, distroRoot):
-		flags = super().getLinkFlags(platform, linkStatic, distroRoot)
+		if platform in ('freebsd', 'dragonfly'):
+			# see getCompileFlags()
+			flags = '-L%s/lib -lasound' % environ.get('LOCALBASE', '/usr/local')
+		else:
+			flags = super().getLinkFlags(platform, linkStatic, distroRoot)
 		if linkStatic:
 			flags += ' -lpthread'
 		return flags
