@@ -1,3 +1,10 @@
+// This file is taken from the geo3d branch of github.com/alexmoncks/openMSX.
+// Hesoten's blueMSX+ version (engine clock timing and debug records), back
+// in openMSX.
+//
+// Modified 2026 by Hesoten for blueMSX+ fork.
+// See https://github.com/Hesoten/blueMSX-plus for change history.
+
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Alex Moncks
 //
@@ -23,10 +30,12 @@
 // the transform, edge and face phases of a RUN start. A v1.0.0 program sees
 // no difference: every new register resets to 0.
 //
-// Timing is left to the caller: after a RUN the whole command list is ready
-// at once; the caller pops the commands (nextCommand) whenever the VDP is idle
-// and calls finishRun() once the last one has completed, which clears the RUN
-// busy status bit (same as the RTL's R_DRAIN state).
+// After a RUN the whole command list is computed at once, each command
+// stamped with the engine clock (ec, 2 per 21.477 MHz tick, from RUN) at which
+// the RTL's producer would have it ready if it never stalled on the holding
+// register; endClock() is where it would reach R_DRAIN. The caller issues the
+// commands (nextCommand) on its own timeline and calls finishRun() once the
+// last one has completed, which clears the RUN busy status bit.
 
 #ifndef GEO3DCORE_HH
 #define GEO3DCORE_HH
@@ -47,6 +56,7 @@ public:
 		//       [14..17] = R#47..R#50 (VX, VY), [18] = R#46 (CMD, last).
 		std::array<uint8_t, 19> bytes = {};
 		uint8_t size = 0;
+		uint32_t ready = 0;        // producer clock (ec) at E_BUILD / D_SPAN
 
 		[[nodiscard]] bool isLrmm() const { return size == 19; }
 		// VDP register number for byte k, in the order the RTL writes them.
@@ -63,14 +73,22 @@ public:
 	// Port base+5 (SEL=0) and base+7 (SEL=1).
 	void writeIndex(uint8_t value);
 	void writeData(uint8_t value);
-	[[nodiscard]] uint8_t readStatus() const;
-	uint8_t readData();                    // advances the read pointer
-	[[nodiscard]] uint8_t peekData() const;
+	// ec: engine clocks since RUN; edgeEnd: when the producer reaches
+	// R_DRAIN, as the caller's timeline has it. The defaults show neither phase.
+	[[nodiscard]] uint8_t readStatus(uint32_t ec = UINT32_MAX, uint32_t edgeEnd = 0) const;
+	uint8_t readData(uint32_t ec = UINT32_MAX, uint32_t edgeEnd = 0);   // advances the read pointer
+	[[nodiscard]] uint8_t peekData(uint32_t ec = UINT32_MAX, uint32_t edgeEnd = 0) const;
 
 	// RUN handling, driven by the caller.
 	[[nodiscard]] bool isRunning() const { return running; }
+	// CTRL bit 1 as last written: a RUN started with it draws faces.
+	[[nodiscard]] bool facesOn() const { return ctrlFace; }
 	[[nodiscard]] bool hasCommand() const { return cmdPos < cmds.size(); }
 	const Command& nextCommand() { return cmds[cmdPos++]; }
+	[[nodiscard]] const Command& peekCommand() const { return cmds[cmdPos]; }
+	[[nodiscard]] uint32_t endClock() const { return endClk; }
+	[[nodiscard]] uint32_t transformEndClock() const { return xfEndClk; }
+	[[nodiscard]] size_t commandsLeft() const { return cmds.size() - cmdPos; }
 	void finishRun();
 
 	[[nodiscard]] uint16_t getSkipped() const { return cntSkip; }
@@ -79,11 +97,11 @@ public:
 
 	// Whole state as bytes (savestates / reverse), no openMSX dependency.
 	[[nodiscard]] std::vector<uint8_t> saveState() const;
-	void loadState(const std::vector<uint8_t>& data);   // ignores bad data
-	// Layout 1 is geo3d v1.0.0's (256 entries, 8-bit counts and pointers):
-	// read, never written. 2 is geo3d v2.0's.
-	static constexpr int STATE_LAYOUT = 2;
-	static constexpr int STATE_V2 = 2;
+	// Layout 1 has no timing, 2 no transform end, 3 is geo3d v1.0.0's last
+	// one (256 entries, 8-bit counts and pointers), 4 is geo3d v2.0's.
+	static constexpr int STATE_LAYOUT = 4;
+	static constexpr int STATE_V2 = 4;
+	void loadState(const std::vector<uint8_t>& data, int layout = STATE_LAYOUT);   // ignores bad data
 
 	// Projection of one vertex (sim/gen_vectors.py model()).
 	struct Proj { int64_t sx, sy, z; unsigned flags; };
@@ -97,7 +115,7 @@ private:
 	void startRun(uint8_t ctrl);
 	void renderEdges();
 	void renderFaces(bool texOn);
-	[[nodiscard]] uint8_t readReg(uint8_t idx) const;
+	[[nodiscard]] uint8_t readReg(uint8_t idx, uint32_t ec, uint32_t edgeEnd) const;
 
 	// configuration words M00..M22, TX, TY, TZ, F, CX, CY, ZNEAR, W, H
 	std::array<int64_t, 18> cfg;
@@ -139,8 +157,88 @@ private:
 
 	std::vector<Command> cmds;
 	size_t cmdPos;
+	uint32_t clk;                          // producer clock during a RUN (ec)
+	uint32_t endClk;                       // producer clock at R_DRAIN
+	uint32_t xfEndClk;                     // producer clock when the transform ends
 	bool running;
 	uint16_t cntSkip, cntDraw, cntCull;
+
+public:
+	// Debug record of the latest RUNs, for tools. Not in the state and with no
+	// effect on the model; reset() and loadState() clear it.
+	enum Outcome : uint8_t { ITEM_DRAWN, ITEM_NEAR, ITEM_BACK, ITEM_OFFSCREEN, ITEM_UNCUT };
+	struct DebugItem {                     // one face or edge of a RUN
+		uint16_t index;
+		uint8_t outcome;
+		uint8_t textured;
+		uint8_t col, lvl;
+		uint16_t order;                    // paint order of a drawn face
+		uint16_t v[4];                     // vertex numbers (an edge uses two)
+		int16_t sx[4], sy[4];              // their projections at the RUN
+		int32_t cx[4], cz[4];              // their camera x and z at the RUN
+		int16_t ymin, ymax;                // rows drawn; ymin > ymax for none
+		uint32_t cmdFirst, cmdCount;       // in the command pool
+	};
+	struct DebugRun {
+		uint32_t seq;                      // 1 for the first RUN
+		bool faces, tex;
+		uint16_t vfirst, nvert, first, count;   // first, count: EFIRST/NEDGE or FFIRST/NFACE
+		uint16_t ypage;
+		uint8_t color, lop;
+		uint16_t cntSkip, cntDraw, cntCull;
+		int32_t lm[3];                     // light in model space (faces)
+		int32_t cfg[18];                   // configuration words at RUN
+		uint16_t texx, texy;
+		uint8_t tstride;
+		uint32_t xfEndClk, endClk;
+		uint32_t itemFirst, itemCount;     // in the item pool
+		uint32_t cmdFirst, cmdCount;       // in the command pool
+	};
+	static constexpr unsigned DEBUG_RUNS = 32;
+	static constexpr unsigned DEBUG_ITEMS = 2048;
+	static constexpr unsigned DEBUG_CMDS = 4096;
+	static constexpr unsigned ENTRIES = NMEM;
+
+	[[nodiscard]] uint32_t debugLastSeq() const { return dbgSeq; }
+	[[nodiscard]] uint32_t debugCommandsPushed() const { return dbgCmdTotal; }
+	// nullptr once the record or pool entry was overwritten
+	[[nodiscard]] const DebugRun* debugRun(uint32_t seq) const;
+	[[nodiscard]] const DebugItem* debugItem(uint32_t n) const;
+	[[nodiscard]] const Command* debugCommand(uint32_t n) const;
+
+	// Registers as the data port reads them, without moving the read pointer.
+	[[nodiscard]] uint8_t peekReg(uint8_t idx, uint32_t ec = UINT32_MAX, uint32_t edgeEnd = 0) const {
+		return readReg(idx, ec, edgeEnd);
+	}
+	[[nodiscard]] const std::array<int64_t, 18>& getConfig() const { return cfg; }
+	[[nodiscard]] const std::array<int64_t, 3>& getVertexIn() const { return ivtx; }
+	[[nodiscard]] const Proj& getImmediate() const { return imm; }
+	[[nodiscard]] const std::array<int64_t, 3>& getVertex(unsigned k) const { return vmem[k & MASK]; }
+	[[nodiscard]] const std::array<uint16_t, 2>& getEdge(unsigned k) const { return emem[k & MASK]; }
+	[[nodiscard]] const Face& getFace(unsigned k) const { return fmem[k & MASK]; }
+	[[nodiscard]] const std::array<uint8_t, 8>& getTexture(unsigned k) const { return tmem[k & MASK]; }
+	[[nodiscard]] const Proj& getProjected(unsigned k) const { return pmem[k & MASK]; }
+	[[nodiscard]] const std::array<int64_t, 3>& getLight() const { return light; }
+	[[nodiscard]] unsigned getTexX() const { return texx; }
+	[[nodiscard]] unsigned getTexY() const { return texy; }
+	[[nodiscard]] uint8_t getTexStride() const { return tstride; }
+	[[nodiscard]] uint8_t getIndex() const { return widx; }
+	[[nodiscard]] uint8_t getReadIndex() const { return rptr; }
+	[[nodiscard]] bool texOn() const { return ctrlTex; }
+	[[nodiscard]] size_t commandsTotal() const { return cmds.size(); }
+	[[nodiscard]] size_t commandsIssued() const { return cmdPos; }
+
+private:
+	void debugClear();
+	// camera x and z of vertex k, as project() has them before dividing
+	void debugCamera(DebugItem& d, int j, unsigned k) const;
+	DebugItem& debugPush(uint16_t index, Outcome outcome);
+
+	std::vector<DebugRun> dbgRuns;         // DEBUG_RUNS, by seq
+	std::vector<DebugItem> dbgItems;       // DEBUG_ITEMS, a ring
+	std::vector<Command> dbgCmds;          // DEBUG_CMDS, a ring
+	uint32_t dbgSeq;
+	uint32_t dbgItemTotal, dbgCmdTotal;    // entries ever pushed
 };
 
 } // namespace openmsx

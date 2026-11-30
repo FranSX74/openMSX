@@ -108,6 +108,10 @@ public:
 		return status;
 	}
 	// should be called after reading S#9
+	/** When the last command ended (CE fell): exact once CE reads 0.
+	  * geo3d issues its next command from that moment. */
+	[[nodiscard]] EmuTime getLastCommandEnd() const { return lastCmdEnd; }
+
 	void resetBD() {
 		status &= ~BD;
 	}
@@ -470,6 +474,8 @@ private:
 	  * or EmuTime::infinity -> this command doesn't change the status
 	  */
 	EmuTime statusChangeTime{EmuTime::infinity()};
+	/** When the last command ended (CE fell), for geo3d. */
+	EmuTime lastCmdEnd{EmuTime::zero()};
 
 	/** Some commands execute multiple VRAM accesses per pixel
 	  * (e.g. LMMM does two reads and a write). This variable keeps
